@@ -31,9 +31,14 @@ trap cleanup EXIT
 mount --rbind /dev "$root/dev"; mount --make-rslave "$root/dev"; mounts=("$root/dev")
 mount -t proc proc "$root/proc"; mounts=("$root/proc" "${mounts[@]}")
 mount -t sysfs sysfs "$root/sys"; mounts=("$root/sys" "${mounts[@]}")
+# Match pmbootstrap's v26.06 chroot setup. Package hooks rely on /lib resolving
+# to /usr/lib, and alpine-baselayout must own /var/run before systemd uses it.
+mkdir -p "$root/usr/"{bin,sbin,lib}
+ln -s usr/bin usr/sbin usr/lib "$root/"
+apk --root "$root" --arch aarch64 add --initdb alpine-baselayout apk-tools busybox musl-utils
 # apk trusts only the pinned distribution/repository keys above. Scripts run
 # in the new root; the kernel hook explicitly stages BOOT during image builds.
-S9PLUS_IMAGE_BUILD=1 apk --root "$root" --arch aarch64 add --initdb \
+S9PLUS_IMAGE_BUILD=1 apk --root "$root" --arch aarch64 add \
     postmarketos-base postmarketos-base-systemd "postmarketos-ui-$ui" \
     linux-s9plus python3 bash shadow sudo networkmanager networkmanager-wifi \
     avahi openssh-server-pam kmod util-linux alsa-utils bluez mesa-dri-gallium py3-pillow
