@@ -86,13 +86,9 @@ def main():
         bt = root / 'etc/systemd/system/s9plus-bluetooth.service.d'
         bt.mkdir(parents=True, exist_ok=True)
         (bt / '10-own-address.conf').write_text('[Unit]\nConditionPathExists=/var/lib/s9plus-bluetooth/bt_addr\n')
-        if args.variant == 'postmarketos-plasma':
-            services += ['sddm.service']
-        else:
-            services += ['greetd.service']
-    if desktop:
-        display = 'sddm' if args.variant == 'postmarketos-plasma' else 'greetd'
-        drop = root / f'etc/systemd/system/{display}.service.d'
+        # The postmarketOS desktop package selects and enables its display manager.
+        display = (root / 'etc/systemd/system/display-manager.service').readlink().name
+        drop = root / f'etc/systemd/system/{display}.d'
         drop.mkdir(parents=True, exist_ok=True)
         (drop / '10-first-boot.conf').write_text('[Unit]\nRequires=s9plus-first-boot.service\nAfter=s9plus-first-boot.service\n')
     subprocess.run(['chroot', str(root), 'systemctl', 'set-default', 'graphical.target' if desktop else 'multi-user.target'], check=True)

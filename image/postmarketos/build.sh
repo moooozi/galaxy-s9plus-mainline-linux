@@ -26,9 +26,18 @@ https://moooozi.github.io/galaxy-s9plus-kernel/apk
 REPOS
 cp /etc/resolv.conf "$root/etc/resolv.conf"
 mounts=()
-cleanup() { for path in "${mounts[@]}"; do umount -R "$path" || true; done; }
+cleanup() {
+    local path
+    local remaining=()
+    for path in "${mounts[@]}"; do
+        umount -R "$path" || remaining+=("$path")
+    done
+    mounts=("${remaining[@]}")
+    (( ${#mounts[@]} == 0 ))
+}
 trap cleanup EXIT
-mount --rbind /dev "$root/dev"; mount --make-rslave "$root/dev"; mounts=("$root/dev")
+mount --rbind /dev "$root/dev"; mounts=("$root/dev")
+mount --make-rslave "$root/dev"
 mount -t proc proc "$root/proc"; mounts=("$root/proc" "${mounts[@]}")
 mount -t sysfs sysfs "$root/sys"; mounts=("$root/sys" "${mounts[@]}")
 # Match pmbootstrap's v26.06 chroot setup. Package hooks rely on /lib resolving
@@ -44,5 +53,5 @@ S9PLUS_IMAGE_BUILD=1 apk --preserve-env --root "$root" --arch aarch64 add \
     avahi openssh-server-pam kmod util-linux alsa-utils bluez mesa-dri-gallium py3-pillow
 python3 "$repo/scripts/images/configure-rootfs.py" "$root" "$variant"
 chroot "$root" apk info -v > "$out/package-manifest.txt"
-cleanup; mounts=()
+cleanup
 bash "$repo/scripts/images/finish-image.sh" "$root" "$out" "$variant"

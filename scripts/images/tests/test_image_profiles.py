@@ -21,9 +21,14 @@ class ImageProfiles(unittest.TestCase):
                 (root / 'sbin').mkdir()
                 (root / 'etc/ssh').mkdir(parents=True)
                 (root / 'etc/ssh/ssh_host_ed25519_key').write_text('must be removed')
+                desktop = variant != 'debian-headless'
+                if desktop:
+                    display = 'plasma-mobile.service' if variant == 'postmarketos-plasma' else 'greetd.service'
+                    system = root / 'etc/systemd/system'
+                    system.mkdir(parents=True)
+                    (system / 'display-manager.service').symlink_to('/usr/lib/systemd/system/' + display)
                 with patch.object(sys, 'argv', ['configure', str(root), variant]), patch.object(configure.subprocess, 'run') as run:
                     configure.main()
-                desktop = variant != 'debian-headless'
                 self.assertEqual(json.loads((root / 'etc/s9plus/battery-preservation.json').read_text()),
                                  {'start': 98, 'stop': 100} if desktop else {'start': 63, 'stop': 65})
                 commands = [call.args[0] for call in run.call_args_list]
@@ -32,6 +37,9 @@ class ImageProfiles(unittest.TestCase):
                 self.assertIn('graphical.target' if desktop else 'multi-user.target', commands[0])
                 for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensors'):
                     self.assertEqual(name + '.service' in enabled, desktop)
+                if desktop:
+                    drop = system / f'{display}.d/10-first-boot.conf'
+                    self.assertIn('Requires=s9plus-first-boot.service', drop.read_text())
                 if not desktop:
                     for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensorhub', 's9plus-sensors'):
                         self.assertEqual((root / f'etc/systemd/system/{name}.service').readlink(), Path('/dev/null'))

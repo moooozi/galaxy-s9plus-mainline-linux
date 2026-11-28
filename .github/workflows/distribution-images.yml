@@ -42,7 +42,7 @@ jobs:
           VARIANT: ${{ matrix.variant }}
         run: |
           docker run --privileged --rm -v "$PWD:/work" -w /work -e VARIANT alpine:3.24 sh -ec '
-            apk add --no-cache bash python3 e2fsprogs e2fsprogs-extra zstd
+              apk add --no-cache bash python3 e2fsprogs e2fsprogs-extra umount zstd
             bash image/postmarketos/build.sh "$VARIANT"
           '
       - name: Verify image bundle
