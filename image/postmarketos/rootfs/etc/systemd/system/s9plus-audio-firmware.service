@@ -1,0 +1,10 @@
+[Unit]
+Description=Import Galaxy S9+ audio firmware from Android VENDOR
+Before=s9plus-audio.service
+
+[Service]
+Type=oneshot
+RuntimeDirectory=s9plus-audio-vendor
+RuntimeDirectoryMode=0700
+PrivateMounts=yes
+ExecStart=/bin/sh /usr/libexec/s9plus-stage-audio-firmware

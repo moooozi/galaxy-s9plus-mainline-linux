@@ -49,4 +49,8 @@ if not desktop:
         raise ValueError('headless image contains a desktop/audio/Bluetooth stack')
 else:
     (root / 'etc/apk/repositories').read_text().index('https://moooozi.github.io/galaxy-s9plus-kernel/apk')
+    subprocess.run(['chroot', str(root), 'apk', 'info', '-e',
+                    'postmarketos-base-ui-audio-backend-pipewire', 'pipewire-pulse-systemd'], check=True)
+    if not (root / 'etc/systemd/system/s9plus-audio.service.d/10-firmware.conf').is_file():
+        raise ValueError('missing audio firmware staging dependency')
 print('Validated ' + variant + ' with ' + manifest['release'])

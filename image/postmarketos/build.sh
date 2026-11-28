@@ -4,8 +4,15 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 variant=${1:?postmarketos-plasma or postmarketos-phosh}
 case "$variant" in
-postmarketos-plasma) ui=plasma-mobile ;;
-postmarketos-phosh) ui=phosh ;;
+postmarketos-plasma)
+    ui=plasma-mobile
+    desktop_apps=(qmlkonsole dolphin angelfish discover discover-backend-apk)
+    ;;
+postmarketos-phosh)
+    ui=phosh
+    desktop_apps=(gnome-console nautilus firefox-esr mobile-config-firefox
+                  gnome-software gnome-software-systemd gnome-software-plugin-apk2)
+    ;;
 *) exit 1 ;;
 esac
 work=${WORK:-$repo/.build/$variant}
@@ -49,8 +56,14 @@ apk --root "$root" --arch aarch64 add --initdb alpine-baselayout apk-tools busyb
 # in the new root; preserve the build flag so the kernel hook only stages BOOT.
 S9PLUS_IMAGE_BUILD=1 apk --preserve-env --root "$root" --arch aarch64 add \
     postmarketos-base postmarketos-base-systemd "postmarketos-ui-$ui" \
+    postmarketos-base-ui-audio-backend-pipewire pipewire-pulse-systemd \
+    "${desktop_apps[@]}" alpine-appstream-downloader \
     linux-s9plus python3 bash shadow sudo networkmanager networkmanager-wifi \
     avahi openssh-server-pam kmod util-linux alsa-utils bluez mesa-dri-gallium py3-pillow
+# Embed the application catalog so each software center has packages to show
+# on first launch.
+chroot "$root" /usr/sbin/alpine-appstream-downloader
+cp -a "$repo/image/postmarketos/rootfs/." "$root/"
 python3 "$repo/scripts/images/configure-rootfs.py" "$root" "$variant"
 chroot "$root" apk info -v > "$out/package-manifest.txt"
 cleanup

@@ -17,6 +17,18 @@ when ready. The kernel repository owns driver sources and the matching runtime
 helpers. Older Ubuntu recipes remain historical/manual and are not used by the
 new workflow. The installed Ubuntu phone remains the hardware validation system.
 
+## Desktop apps
+
+| Image | Terminal | File manager | Browser | Software center |
+| --- | --- | --- | --- | --- |
+| postmarketOS Phosh | Console | Files (Nautilus) | Firefox ESR with mobile configuration | GNOME Software |
+| postmarketOS Plasma Mobile | QML Konsole | Dolphin | Angelfish | Discover |
+
+Both software centers ship with their native APK backend and an Alpine AppStream
+catalog. The recipes select these apps explicitly because they install the
+postmarketOS UI packages directly with APK. In a standard `pmbootstrap` build,
+recommended apps come from the UI packages' `_pmb_recommends` lists.
+
 ## First access
 
 Debian starts `sshd`, uses DHCP on LAN connections and advertises `s9plus.local`
@@ -87,8 +99,12 @@ the current Ubuntu hardware test installation. New images require their own
 boot/display/touch/network/charging trials; the November 12 Ubuntu driver results
 do not validate Debian/postmarketOS desktop behavior.
 
-The sensor runtime still requires the owner's existing SYSTEM/VENDOR contents;
-audio firmware and Bluetooth identity are not embedded from the owner's phone.
+Both postmarketOS images use PipeWire and WirePlumber, with `pipewire-pulse` for
+PulseAudio-compatible applications. On the phone, the audio service imports any
+missing Samsung ABOX firmware from the retained Android VENDOR partition,
+mounted read-only. The firmware stays on the device. The sensor runtime uses
+the owner's existing SYSTEM/VENDOR contents, and Bluetooth uses the owner's
+own address.
 Sleep targets remain masked because deeper CPU/system suspend is unvalidated and
 the sensor shim requires that restriction. Debian masks optional audio, Bluetooth and sensor services, while retaining
 the common graphics driver. Headless panel shutdown and standby consumption

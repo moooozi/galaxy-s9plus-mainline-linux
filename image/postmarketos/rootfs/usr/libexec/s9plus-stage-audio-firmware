@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+
+firmware=/usr/lib/firmware
+vendor=/run/s9plus-audio-vendor
+set -- calliope_dram.bin calliope_iva.bin calliope_sram.bin
+
+if [ -s "$firmware/calliope_dram.bin" ] &&
+   [ -s "$firmware/calliope_iva.bin" ] &&
+   [ -s "$firmware/calliope_sram.bin" ]; then
+    exit 0
+fi
+
+mount -t ext4 -o ro,noload,nodev,nosuid,noexec /dev/disk/by-partlabel/VENDOR "$vendor"
+source=$vendor/firmware
+if [ ! -d "$source" ] || [ -L "$source" ]; then
+    echo 'Android VENDOR firmware directory is unavailable' >&2
+    exit 1
+fi
+for blob in "$@"; do
+    [ -s "$firmware/$blob" ] && continue
+    if [ ! -f "$source/$blob" ] || [ -L "$source/$blob" ] || [ ! -s "$source/$blob" ]; then
+        echo "Missing audio firmware on Android VENDOR: $blob" >&2
+        exit 1
+    fi
+done
+
+mkdir -p "$firmware"
+staging=$(mktemp -d "$firmware/.s9plus-audio.XXXXXX")
+trap 'for blob in "$@"; do rm -f "$staging/$blob"; done; rmdir "$staging"' EXIT
+for blob in "$@"; do
+    [ -s "$firmware/$blob" ] || install -m 0644 "$source/$blob" "$staging/$blob"
+done
+for blob in "$@"; do
+    [ ! -f "$staging/$blob" ] || mv "$staging/$blob" "$firmware/$blob"
+done
