@@ -4,6 +4,11 @@ Honest list. Everything here has been reproduced on the device.
 
 ## CPU idle: A55 CPUs 2 and 3 work; wider idle remains unsupported
 
+Kernel package 7.3.10-r3 and earlier use the userspace guard described below.
+The r4 kernel change makes C2 available at initialization without that guard.
+A local 7.3.10 build passed a limited phone trial; long-term stability still
+needs validation.
+
 A port of ztOS's flexible-PMU C2 sequence and MCT hardware broadcast timer is
 now built into the kernel from `src/cpuidle/`;
 [`experiments/cpuidle`](../experiments/cpuidle/README.md) documents the bring-up.

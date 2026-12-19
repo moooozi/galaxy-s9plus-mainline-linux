@@ -42,3 +42,21 @@ Decisions confirmed during the split:
 Implementation/build evidence and installation instructions are in
 [new-images.md](new-images.md). Local build checks do not establish new-device
 hardware validation. Keep the installed phone available.
+
+## Possible future Fedora image
+
+Consider a Fedora-based GUI image as a future release, alongside the existing
+Debian and Nura plans. This is an idea for evaluation, not an approved image
+build or a replacement for the current variants. Fedora Mobility provides
+[Phosh and Plasma Mobile](https://fedoraproject.org/wiki/Mobility/PinePhone).
+Phosh uses GNOME technologies but is a different shell from GNOME Mobile.
+Fedora's [GNOME Mobile COPR](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/)
+is unofficial; check its current ARM64 packages, Fedora release support and
+maintenance before relying on it. Earlier local research found ARM64 GNOME
+Mobile 51.1.mobile.22 packages, but availability and compatibility can change.
+
+Evaluate integration of the shared S9+ kernel and BOOT format, firmware, USB
+networking and serial access, hardware services and first-boot provisioning.
+Validate the display, touch responsiveness, graphics, setup, network and power
+on the phone before describing a Fedora image as working. A newer distribution
+or shell version alone does not establish that touch or rendering will improve.

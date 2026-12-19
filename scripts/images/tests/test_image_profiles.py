@@ -34,6 +34,7 @@ class ImageProfiles(unittest.TestCase):
                 commands = [call.args[0] for call in run.call_args_list]
                 enabled = [name for cmd in commands if 'enable' in cmd for name in cmd[cmd.index('enable') + 1:]]
                 self.assertIn('s9plus-battery-settings.service', enabled)
+                self.assertNotIn('s9plus-cpuidle.service', enabled)
                 self.assertIn('graphical.target' if desktop else 'multi-user.target', commands[0])
                 for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensors'):
                     self.assertEqual(name + '.service' in enabled, desktop)
@@ -54,3 +55,17 @@ class ImageProfiles(unittest.TestCase):
                 self.assertEqual((root / 'etc/systemd/system/suspend.target').readlink(), Path('/dev/null'))
                 self.assertFalse(list((root / 'etc/ssh').glob('ssh_host_*')))
                 self.assertEqual((root / 'etc/machine-id').read_text(), '')
+
+    def test_legacy_kernel_keeps_its_cpu_idle_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'sbin').mkdir()
+            (root / 'etc/ssh').mkdir(parents=True)
+            unit = root / 'usr/lib/systemd/system/s9plus-cpuidle.service'
+            unit.parent.mkdir(parents=True)
+            unit.touch()
+            with patch.object(sys, 'argv', ['configure', str(root), 'debian-headless']), patch.object(configure.subprocess, 'run') as run:
+                configure.main()
+            enabled = [name for call in run.call_args_list for cmd in [call.args[0]]
+                       if 'enable' in cmd for name in cmd[cmd.index('enable') + 1:]]
+            self.assertIn('s9plus-cpuidle.service', enabled)

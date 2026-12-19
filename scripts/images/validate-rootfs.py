@@ -30,10 +30,13 @@ if (root / 'var/lib/s9plus/first-boot-complete').exists():
     raise ValueError('first boot already ran in build environment')
 subprocess.run(['chroot', str(root), 'test', '-x', '/sbin/init'], check=True)
 subprocess.run(['chroot', str(root), 'test', '-x', '/usr/local/sbin/s9plus-first-boot'], check=True)
-for name in ('s9plus-cpuidle.service','usb-gadget.service','s9plus-battery-settings.service'):
+for name in ('usb-gadget.service','s9plus-battery-settings.service'):
     path = root / 'etc/systemd/system/multi-user.target.wants' / name
     if not path.is_symlink():
         raise ValueError('required service not enabled: ' + name)
+if (root / 'usr/lib/systemd/system/s9plus-cpuidle.service').is_file():
+    if not (root / 'etc/systemd/system/multi-user.target.wants/s9plus-cpuidle.service').is_symlink():
+        raise ValueError('legacy CPU idle service not enabled')
 desktop = variant != 'debian-headless'
 expected = {'start': 98, 'stop': 100} if desktop else {'start': 63, 'stop': 65}
 if json.loads((root / 'etc/s9plus/battery-preservation.json').read_text()) != expected:
@@ -46,6 +49,10 @@ if not desktop:
         if not path.is_symlink() or path.readlink() != Path('/dev/null'):
             raise ValueError('headless hardware helper must remain masked: ' + name)
     packages = subprocess.check_output(['chroot', str(root), 'dpkg-query', '-W', '-f=${binary:Package}\n'], text=True).splitlines()
+    udev_status = subprocess.run(['chroot', str(root), 'dpkg-query', '-W', '-f=${db:Status-Status}', 'udev'],
+                                 text=True, capture_output=True)
+    if udev_status.returncode != 0 or udev_status.stdout.strip() != 'installed':
+        raise ValueError('headless image requires udev for USB networking and serial device discovery')
     forbidden = ('gnome-shell','plasma-mobile','phosh','gdm3','sddm','bluez','pipewire')
     if set(packages).intersection(forbidden):
         raise ValueError('headless image contains a desktop/audio/Bluetooth stack')

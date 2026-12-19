@@ -81,9 +81,12 @@ def main():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.unlink(missing_ok=True)
         path.symlink_to('/dev/null')
-    # Use the existing CPU guard, with no automatic wider idle enablement.
     services = ['NetworkManager.service', 'usb-gadget.service',
-                's9plus-cpuidle.service', 's9plus-battery-settings.service', 'avahi-daemon.service']
+                's9plus-battery-settings.service', 'avahi-daemon.service']
+    # Older kernel packages still require the userspace guard. Newer packages
+    # enable the validated idle state in the kernel and no longer ship it.
+    if (root / 'usr/lib/systemd/system/s9plus-cpuidle.service').is_file():
+        services.append('s9plus-cpuidle.service')
     ssh_service = 'ssh.service' if not desktop else 'sshd.service'
     if desktop:
         (root / 'etc/systemd/system/ssh.service.d/10-first-boot.conf').unlink(missing_ok=True)

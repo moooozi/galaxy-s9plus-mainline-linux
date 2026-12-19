@@ -34,7 +34,7 @@ cp "$repo/image/releases/keys/archive.asc" "$root/etc/apt/keyrings/s9plus-kernel
 printf 'deb [arch=arm64 signed-by=/etc/apt/keyrings/s9plus-kernel.asc] %s/apt stable main\n' "$base" > "$root/etc/apt/sources.list.d/s9plus-kernel.list"
 chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update
 chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive S9PLUS_IMAGE_BUILD=1 \
-    apt-get install -y --no-install-recommends systemd-sysv dbus openssh-server sudo \
+    apt-get install -y --no-install-recommends systemd-sysv udev dbus openssh-server sudo \
     network-manager avahi-daemon python3 kmod util-linux iproute2 iputils-ping \
     ca-certificates locales tzdata bash linux-s9plus
 python3 "$repo/scripts/images/configure-rootfs.py" "$root" debian-headless
