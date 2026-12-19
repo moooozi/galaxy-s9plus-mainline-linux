@@ -1,6 +1,16 @@
 name: Debian and postmarketOS images
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: Image to build
+        type: choice
+        default: all
+        options:
+          - all
+          - debian-headless
+          - postmarketos-plasma
+          - postmarketos-gnome-mobile
 permissions:
   contents: read
 concurrency:
@@ -11,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [debian-headless, postmarketos-plasma, postmarketos-gnome-mobile]
+        variant: ${{ fromJSON(inputs.variant == 'all' && '["debian-headless","postmarketos-plasma","postmarketos-gnome-mobile"]' || format('["{0}"]', inputs.variant)) }}
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 180
     steps:

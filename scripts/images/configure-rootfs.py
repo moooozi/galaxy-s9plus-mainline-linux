@@ -28,6 +28,11 @@ def main():
     for source in overlay.rglob('*'):
         if source.is_file():
             install_file(root, source, str(source.relative_to(overlay)))
+    if not desktop:
+        overlay = REPO / 'image/debian/headless'
+        for source in overlay.rglob('*'):
+            if source.is_file() and '__pycache__' not in source.parts:
+                install_file(root, source, str(source.relative_to(overlay)))
     base = REPO / 'device/base'
     for relative in ('usr/local/sbin/usb-gadget', 'etc/default/usb-gadget',
                      'etc/systemd/system/usb-gadget.service',
@@ -103,7 +108,8 @@ def main():
         else:
             services += ['gdm.service']
     else:
-        services += ['s9plus-first-boot.service']
+        services += ['s9plus-first-boot.service', 's9plus-headless.service',
+                     's9plus-shutdown-display.service']
     subprocess.run(['chroot', str(root), 'systemctl', 'set-default', 'graphical.target' if desktop else 'multi-user.target'], check=True)
     services += [ssh_service]
     subprocess.run(['chroot', str(root), 'systemctl', 'enable', *services], check=True)

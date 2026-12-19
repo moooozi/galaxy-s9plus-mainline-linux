@@ -44,6 +44,13 @@ if json.loads((root / 'etc/s9plus/battery-preservation.json').read_text()) != ex
 if not desktop:
     if not (root / 'etc/systemd/system/multi-user.target.wants/s9plus-first-boot.service').is_symlink():
         raise ValueError('Debian first-boot service not enabled')
+    for service in ('s9plus-headless.service', 's9plus-shutdown-display.service'):
+        if not (root / 'etc/systemd/system/multi-user.target.wants' / service).is_symlink():
+            raise ValueError('headless service not enabled: ' + service)
+    for program in ('s9plus-headless', 's9plus-shutdown-display'):
+        subprocess.run(['chroot', str(root), 'test', '-x', '/usr/local/sbin/' + program], check=True)
+    if not (root / 'etc/systemd/logind.conf.d/20-s9plus-headless.conf').is_file():
+        raise ValueError('missing headless power-button policy')
     for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensorhub', 's9plus-sensors'):
         path = root / f'etc/systemd/system/{name}.service'
         if not path.is_symlink() or path.readlink() != Path('/dev/null'):

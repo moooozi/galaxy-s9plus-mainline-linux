@@ -34,6 +34,10 @@ class ImageProfiles(unittest.TestCase):
                 commands = [call.args[0] for call in run.call_args_list]
                 enabled = [name for cmd in commands if 'enable' in cmd for name in cmd[cmd.index('enable') + 1:]]
                 self.assertIn('s9plus-battery-settings.service', enabled)
+                for name in ('s9plus-headless.service', 's9plus-shutdown-display.service'):
+                    self.assertEqual(name in enabled, not desktop)
+                    self.assertEqual((root / 'usr/lib/systemd/system' / name).is_file(), not desktop)
+                self.assertEqual((root / 'etc/systemd/logind.conf.d/20-s9plus-headless.conf').is_file(), not desktop)
                 self.assertNotIn('s9plus-cpuidle.service', enabled)
                 self.assertIn('graphical.target' if desktop else 'multi-user.target', commands[0])
                 for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensors'):

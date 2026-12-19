@@ -1,0 +1,12 @@
+[Unit]
+Description=Galaxy S9+ headless display, status LED and power button
+After=systemd-udev-settle.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/s9plus-headless
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+[Unit]
+Description=Show shutdown feedback on the Galaxy S9+ display
+Before=s9plus-headless.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/sbin/s9plus-shutdown-display
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,68 @@
+#!/usr/bin/python3
+"""Draw shutdown feedback directly to the S9+ framebuffer."""
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+FONT = {
+    'P': ('11110','10001','10001','11110','10000','10000','10000'),
+    'O': ('01110','10001','10001','10001','10001','10001','01110'),
+    'W': ('10001','10001','10001','10101','10101','10101','01010'),
+    'E': ('11111','10000','10000','11110','10000','10000','11111'),
+    'R': ('11110','10001','10001','11110','10100','10010','10001'),
+    'I': ('11111','00100','00100','00100','00100','00100','11111'),
+    'N': ('10001','11001','11001','10101','10011','10011','10001'),
+    'G': ('01110','10001','10000','10111','10001','10001','01110'),
+    'F': ('11111','10000','10000','11110','10000','10000','10000'),
+    ' ': ('00000',) * 7,
+}
+
+
+def main(preview=False):
+    fb = Path('/sys/class/graphics/fb0')
+    width, height = (int(n) for n in (fb / 'virtual_size').read_text().strip().split(','))
+    stride = int((fb / 'stride').read_text())
+    if int((fb / 'bits_per_pixel').read_text()) != 32 or width < 1152 or height < 112 or stride < width * 4:
+        raise ValueError('unsupported framebuffer layout')
+    tty = os.open('/dev/tty1', os.O_RDWR | os.O_NOCTTY)
+    fcntl.ioctl(tty, 0x4b3a, 1)  # KDSETMODE, KD_GRAPHICS: prevent console redraw
+    fd = os.open('/dev/fb0', os.O_RDWR)
+    try:
+        black = bytes(stride)
+        for y in range(height):
+            os.pwrite(fd, black, y * stride)
+        text, scale = 'POWERING OFF', 16
+        x0 = (width - len(text) * 6 * scale) // 2
+        y0 = (height - 7 * scale) // 2
+        white = b'\xff\xff\xff\x00' * scale
+        for index, character in enumerate(text):
+            for y, row in enumerate(FONT[character]):
+                for x, pixel in enumerate(row):
+                    if pixel == '1':
+                        for dy in range(scale):
+                            os.pwrite(fd, white, (y0 + y * scale + dy) * stride +
+                                      (x0 + (index * 6 + x) * scale) * 4)
+        (fb / 'blank').write_text('0')
+        time.sleep(2)
+    finally:
+        if preview:
+            fcntl.ioctl(tty, 0x4b3a, 0)  # KD_TEXT
+            (fb / 'blank').write_text('4')
+        os.close(fd)
+        os.close(tty)
+
+
+if __name__ == '__main__':
+    try:
+        # ExecStop also runs on reboot or manual service restart. Only light
+        # the panel for an actual poweroff; --preview is for manual testing.
+        jobs = subprocess.run(['systemctl', 'list-jobs', '--no-legend', '--plain'],
+                              capture_output=True, text=True, check=True).stdout
+        preview = '--preview' in sys.argv
+        if preview or any('poweroff.target' in line.split() for line in jobs.splitlines()):
+            main(preview)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f'shutdown display unavailable: {exc}', flush=True)

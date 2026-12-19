@@ -1,0 +1,176 @@
+#!/usr/bin/python3
+"""Headless phone status and physical power-button policy."""
+import fcntl
+import os
+from pathlib import Path
+import select
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+LEDS = Path('/sys/class/leds')
+EV = struct.Struct('llHHi')
+KEY_POWER = 116
+HOLD_SECONDS = 2.0
+
+
+def led(color, value):
+    try:
+        (LEDS / (color + ':status') / 'brightness').write_text(str(value))
+    except OSError as exc:
+        print(f'{color} LED unavailable: {exc}', flush=True)
+
+
+def ready():
+    # A configured USB address alone is insufficient if the cable is absent.
+    try:
+        if Path('/sys/class/net/usb0/carrier').read_text().strip() != '1':
+            return False
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            fcntl.ioctl(sock, 0x8915, struct.pack('256s', b'usb0'))  # SIOCGIFADDR
+        return all(subprocess.run(['systemctl', 'is-active', '--quiet', service],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+                   for service in ('ssh.service', 'usb-gadget.service'))
+    except OSError:
+        return False
+
+
+def open_power_key():
+    for event in Path('/sys/class/input').glob('event*'):
+        try:
+            if (event / 'device/name').read_text().strip() != 'gpio-keys':
+                continue
+            fd = os.open('/dev/input/' + event.name, os.O_RDONLY | os.O_NONBLOCK)
+            bits = bytearray(96)
+            try:
+                fcntl.ioctl(fd, 0x80604521, bits, True)  # EVIOCGBIT(EV_KEY)
+                if not bits[KEY_POWER // 8] & (1 << (KEY_POWER % 8)):
+                    os.close(fd)
+                    continue
+                keys = bytearray(96)
+                fcntl.ioctl(fd, 0x80604518, keys, True)  # EVIOCGKEY
+                # Prevent the VT and other consumers from waking the screen
+                # or independently reacting to the same physical press.
+                fcntl.ioctl(fd, 0x40044590, 1)  # EVIOCGRAB
+                held = bool(keys[KEY_POWER // 8] & (1 << (KEY_POWER % 8)))
+                return fd, not held
+            except OSError:
+                os.close(fd)
+        except OSError:
+            continue
+    return None, False
+
+
+def blank_display():
+    # Start with unblank then power down: on this fbdev driver a repeated blank
+    # can be ignored without propagating DPMS to the connector.
+    fb = Path('/sys/class/graphics/fb0/blank')
+    try:
+        fb.write_text('0')
+        fb.write_text('4')
+    except OSError as exc:
+        print(f'display blank failed: {exc}', flush=True)
+def ensure_display_off():
+    # fbcon can claim the console after this service starts and wake the panel.
+    for dpms in Path('/sys/class/drm').glob('card*-DSI-1/dpms'):
+        try:
+            if dpms.read_text().strip() == 'On':
+                blank_display()
+        except OSError as exc:
+            print(f'display status unavailable: {exc}', flush=True)
+
+
+class Button:
+    def __init__(self, armed=True):
+        self.armed = armed
+        self.pressed = None
+        self.shutdown = False
+
+    def event(self, value, now):
+        if value == 0:
+            if not self.armed:
+                self.armed = True
+            elif self.pressed is not None and not self.shutdown:
+                if now - self.pressed >= HOLD_SECONDS:
+                    self.pressed = None
+                    self.shutdown = True
+                    return 'shutdown'
+                self.pressed = None
+                return 'tap'
+            self.pressed = None
+        elif value == 1 and self.armed and self.pressed is None:
+            self.pressed = now
+        return None
+
+    def tick(self, now):
+        if self.pressed is not None and not self.shutdown and now - self.pressed >= HOLD_SECONDS:
+            self.shutdown = True
+            return 'shutdown'
+        return None
+
+
+def run():
+    running = True
+    def stop(*_):
+        nonlocal running
+        running = False
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    blank_display()
+    led('green', 0)
+    led('red', 12)
+    initial = True
+    operational = False
+    next_check = 0
+    off_at = None
+    fd = None
+    button = Button(False)
+    try:
+        while running:
+            now = time.monotonic()
+            if fd is None:
+                fd, armed = open_power_key()
+                button = Button(armed)
+            if now >= next_check:
+                ensure_display_off()
+                operational = ready()
+                next_check = now + 2
+                if operational and initial:
+                    led('red', 0)
+                    led('green', 20)
+                    off_at = now + 5
+                    initial = False
+            if off_at is not None and now >= off_at:
+                led('green', 0)
+                off_at = None
+            readable, _, _ = select.select([fd] if fd is not None else [], [], [], 0.2)
+            for handle in readable:
+                try:
+                    data = os.read(handle, EV.size * 32)
+                    if not data or len(data) % EV.size:
+                        raise OSError('input disconnected')
+                    for _, _, kind, code, value in EV.iter_unpack(data):
+                        if kind == 1 and code == KEY_POWER:
+                            action = button.event(value, time.monotonic())
+                            if action == 'tap' and operational:
+                                led('green', 20)
+                                off_at = time.monotonic() + 5
+                            elif action == 'shutdown':
+                                subprocess.run(['systemctl', '--no-block', 'poweroff'], check=True)
+                except OSError:
+                    os.close(fd)
+                    fd = None
+            if button.tick(time.monotonic()) == 'shutdown':
+                subprocess.run(['systemctl', '--no-block', 'poweroff'], check=True)
+    finally:
+        if fd is not None:
+            os.close(fd)
+        led('red', 0)
+        led('green', 0)
+
+
+if __name__ == '__main__':
+    run()

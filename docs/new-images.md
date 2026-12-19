@@ -50,6 +50,21 @@ python3 scripts/images/configure-image.py s9plus-rootfs.img \\
 Preconfiguration changes the image checksum; regenerate SHA256SUMS before using
 it. Account password data, if configured, is removed after successful setup.
 
+## Headless controls
+
+Debian blanks the panel after userspace starts and leaves the GPU driver bound;
+runtime power management can power down the idle GPU. Its
+status service lights the notification LED red while waiting for USB Ethernet
+and SSH; once both are available it changes to green for five seconds and then
+turns off. A short power-button press shows green for five seconds when USB and
+SSH are ready. Holding the button for two seconds requests an orderly poweroff.
+During poweroff a framebuffer message can use the display without the GPU.
+This does not change the ordinary boot path when power is connected.
+
+The RGB LED requires a kernel with the MAX77705 LED driver and S9+ LED device
+tree entries. The display, LED and button behavior should be validated on the
+phone; connector state alone is not a measurement of display power.
+
 ## Battery policy
 
 Headless Debian defaults to stop 65% / resume 63%; mobile images default to
@@ -57,8 +72,7 @@ stop 100% / resume 98%. All use the same kernel and expose
 `s9plus-battery-preservation` to change the persistent thresholds. The kernel
 starts without an added limit and the image policy is applied during userspace
 boot. Sleep targets remain masked: deeper suspend and its sensor interactions
-have not been validated. Headless panel behavior and battery savings also need
-measurement.
+have not been validated. Whole-device battery savings need measurement.
 
 ## Build and installation
 
