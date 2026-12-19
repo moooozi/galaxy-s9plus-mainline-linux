@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [debian-headless, postmarketos-plasma, postmarketos-phosh]
+        variant: [debian-headless, postmarketos-plasma, postmarketos-gnome-mobile]
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 180
     steps:
@@ -36,12 +36,15 @@ jobs:
               e2fsprogs zstd python3 ca-certificates
             bash image/debian/build.sh
           '
-      - name: Assemble postmarketOS from released kernel packages
+      - name: Fetch pinned Nura build sources
+        if: matrix.variant != 'debian-headless'
+        run: python3 scripts/images/fetch-nura-sources.py
+      - name: Assemble Nura from released kernel packages
         if: matrix.variant != 'debian-headless'
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
-          docker run --privileged --rm -v "$PWD:/work" -w /work -e VARIANT alpine:3.24 sh -ec '
+          docker run --privileged --rm -v "$PWD:/work" -w /work -e VARIANT alpine:3.25 sh -ec '
               apk add --no-cache bash python3 e2fsprogs e2fsprogs-extra umount zstd
             bash image/postmarketos/build.sh "$VARIANT"
           '

@@ -4,8 +4,8 @@ User-approved direction, superseding the Ubuntu image roadmap:
 
 - Switch to Debian and postmarketOS.
 - Maintain one shared kernel with full hardware support for all three images.
-- Produce three images: postmarketOS with Plasma Mobile, postmarketOS with
-  Phosh, and vanilla Debian without a desktop using the shared kernel and
+- Produce three images: postmarketOS with Plasma Mobile, Nura with
+  GNOME Mobile, and vanilla Debian without a desktop using the shared kernel and
   an enabled SSH server (clarified: no reverse SSH tunnel).
 - Move kernel releases into a separate repository with GitHub Actions building
   the shared kernel and GitHub Pages hosting the package repository.
@@ -37,7 +37,7 @@ Decisions confirmed during the split:
   SSH keys or reverse-tunnel credentials in public images.
 - All images expose the same configurable preservation settings, persisted by
   userspace. Kernel packages never own the image policy file.
-- postmarketOS targets v26.06 (Alpine v3.24), with systemd for the existing
+- Nura targets v26.12 (Alpine v3.25), with systemd for the existing
   guarded CPU/sensor runtime.
 
 Implementation/build evidence and installation instructions are in

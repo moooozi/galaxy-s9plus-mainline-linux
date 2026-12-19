@@ -15,7 +15,7 @@ spec.loader.exec_module(configure)
 
 class ImageProfiles(unittest.TestCase):
     def test_common_kernel_has_distinct_image_policies(self):
-        for variant in ('debian-headless', 'postmarketos-plasma', 'postmarketos-phosh'):
+        for variant in ('debian-headless', 'postmarketos-plasma', 'postmarketos-gnome-mobile'):
             with self.subTest(variant=variant), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 (root / 'sbin').mkdir()
@@ -23,7 +23,7 @@ class ImageProfiles(unittest.TestCase):
                 (root / 'etc/ssh/ssh_host_ed25519_key').write_text('must be removed')
                 desktop = variant != 'debian-headless'
                 if desktop:
-                    display = 'plasma-mobile.service' if variant == 'postmarketos-plasma' else 'greetd.service'
+                    display = 'plasma-mobile.service' if variant == 'postmarketos-plasma' else 'gdm.service'
                     system = root / 'etc/systemd/system'
                     system.mkdir(parents=True)
                     (system / 'display-manager.service').symlink_to('/usr/lib/systemd/system/' + display)
@@ -38,8 +38,16 @@ class ImageProfiles(unittest.TestCase):
                 for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensors'):
                     self.assertEqual(name + '.service' in enabled, desktop)
                 if desktop:
-                    drop = system / f'{display}.d/10-first-boot.conf'
-                    self.assertIn('Requires=s9plus-first-boot.service', drop.read_text())
+                    self.assertFalse((root / 'etc/s9plus/first-boot.json').exists())
+                    self.assertNotIn('s9plus-first-boot.service', enabled)
+                    self.assertIn(display, enabled)
+                    if variant == 'postmarketos-plasma':
+                        self.assertIn('plasma-setup.service', enabled)
+                        self.assertIn('Requires=plasma-setup.service',
+                                      (system / 'plasma-mobile.service.d/10-setup.conf').read_text())
+                    self.assertEqual((system / 'usb-signaller.service').readlink(), Path('/dev/null'))
+                else:
+                    self.assertIn('s9plus-first-boot.service', enabled)
                 if not desktop:
                     for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensorhub', 's9plus-sensors'):
                         self.assertEqual((root / f'etc/systemd/system/{name}.service').readlink(), Path('/dev/null'))

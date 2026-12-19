@@ -33,6 +33,23 @@ class ImagePreconfiguration(unittest.TestCase):
             self.assertNotEqual(subprocess.run(command,capture_output=True).returncode,0)
             self.assertEqual(hashlib.sha256(image.read_bytes()).hexdigest(),before)
 
+    def test_desktop_images_reject_account_preconfiguration_without_modification(self):
+        with tempfile.TemporaryDirectory(prefix='s9plus-image-check-') as directory:
+            base = Path(directory)
+            tree = base / 'tree'
+            profile = tree / 'usr/share/s9plus-image/profile.json'
+            profile.parent.mkdir(parents=True)
+            profile.write_text(json.dumps({'variant': 'postmarketos-gnome-mobile'}))
+            image = base / 'rootfs.img'
+            subprocess.run(['mke2fs', '-q', '-F', '-t', 'ext4', '-d', str(tree), str(image), '32M'],
+                           check=True, capture_output=True)
+            before = hashlib.sha256(image.read_bytes()).hexdigest()
+            result = subprocess.run(['python3', str(REPO / 'scripts/images/configure-image.py'),
+                                     str(image), '--user', 'alice'], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('graphical setup', result.stderr)
+            self.assertEqual(hashlib.sha256(image.read_bytes()).hexdigest(), before)
+
     def test_networkmanager_profile_is_private_after_git_style_checkout(self):
         spec = importlib.util.spec_from_file_location('rootfs_configuration',REPO/'scripts/images/configure-rootfs.py')
         module = importlib.util.module_from_spec(spec)

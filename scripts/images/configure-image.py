@@ -31,6 +31,12 @@ def main():
         raise ValueError('expected a regular, uncompressed .img file')
     # e2fsck refuses mounted filesystems. Require a clean image before editing.
     subprocess.run(['e2fsck', '-fn', str(image)], check=True, stdout=subprocess.DEVNULL)
+    profile = subprocess.run(['debugfs', '-R', 'cat /usr/share/s9plus-image/profile.json', str(image)],
+                             text=True, capture_output=True, check=True).stdout.strip()
+    if profile:
+        variant = json.loads(profile).get('variant', '')
+        if variant != 'debian-headless':
+            raise ValueError('Nura GUI images use graphical setup; account preconfiguration is for Debian only')
     config = {'user': args.user, 'ssh_authorized_keys': [key.read_text().strip() for key in args.ssh_public_key]}
     if args.password_file:
         password = args.password_file.read_text().rstrip('\n')

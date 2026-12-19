@@ -1,111 +1,67 @@
-# Debian and postmarketOS images
+# Debian and Nura images
 
-The new build workflow is `distribution-images.yml`. It assembles three images
-from signed package repositories; it does not compile a kernel:
+The `distribution-images.yml` workflow builds three images with the shared
+`linux-s9plus` kernel:
 
-| Image | Distribution | Desktop | Kernel |
-| --- | --- | --- | --- |
-| `debian-headless` | Debian 13 (trixie) | None | shared |
-| `postmarketos-plasma` | postmarketOS v26.06 / Alpine v3.24 | Plasma Mobile | shared |
-| `postmarketos-phosh` | postmarketOS v26.06 / Alpine v3.24 | Phosh | shared |
+| Image | System | Interface |
+| --- | --- | --- |
+| `debian-headless` | Debian 13 | None |
+| `postmarketos-plasma` | Nura v26.12 / Alpine v3.25 | Plasma Mobile |
+| `postmarketos-gnome-mobile` | Nura v26.12 / Alpine v3.25 | GNOME Mobile |
 
-Kernel ownership/release CI is in
-[moooozi/galaxy-s9plus-kernel](https://github.com/moooozi/galaxy-s9plus-kernel).
-Both distributions configure its package repository with pinned public keys.
-Normal system updates install new kernel packages and a matching BOOT; reboot
-when ready. The kernel repository owns driver sources and the matching runtime
-helpers. Older Ubuntu recipes remain historical/manual and are not used by the
-new workflow. The installed Ubuntu phone remains the hardware validation system.
+Nura was previously called postmarketOS; the existing image IDs retain that name.
+There is no Phosh image. `image/postmarketos/upstream.json` pins upstream
+pmbootstrap and pmaports commits; the build delegates recursive UI recommendations
+and provider selection to pmbootstrap and records both the inputs and installed
+packages. A small S9+ integration layer is still necessary for this kernel,
+firmware, BOOT format, USB gadget, charging and hardware services. The build
+selects the PipeWire audio provider. It masks Nura's USB mode service because the
+S9+ gadget provides the console and networking.
 
-## Desktop apps
+## First boot and access
 
-| Image | Terminal | File manager | Browser | Software center |
-| --- | --- | --- | --- | --- |
-| postmarketOS Phosh | Console | Files (Nautilus) | Firefox ESR with mobile configuration | GNOME Software |
-| postmarketOS Plasma Mobile | QML Konsole | Dolphin | Angelfish | Discover |
+Nura GUI images contain no pre-created login account or shared password. GNOME
+Mobile uses GDM and GNOME Initial Setup; Plasma Mobile uses Plasma Setup, followed
+by its normal welcome experience. Complete the graphical setup to create an
+account and select the available regional settings. The graphical setup and
+subsequent login still require testing on the S9+; no hardware validation is
+implied by a successful image build.
 
-Both software centers ship with their native APK backend and an Alpine AppStream
-catalog. The recipes select these apps explicitly because they install the
-postmarketOS UI packages directly with APK. In a standard `pmbootstrap` build,
-recommended apps come from the UI packages' `_pmb_recommends` lists.
+The USB gadget offers a serial console and USB networking at 172.16.42.2; the
+existing host profile uses 172.16.42.1. SSH host keys are generated on the
+phone. SSH login requires the account created by graphical setup; TWRP remains
+available for recovery if the display or networking fails. The offline
+`configure-image.py` account preconfiguration is for Debian headless images,
+not the Nura GUI images.
 
-## First access
+Debian starts `sshd`, uses DHCP on LAN and advertises `s9plus.local` via mDNS.
+An unconfigured image uses `debian` / `debian` and requires a password change
+on first login. Public-key account configuration is available before flashing:
 
-Debian starts `sshd`, uses DHCP on LAN connections and advertises `s9plus.local`
-via mDNS. Wi-Fi needs network credentials; it cannot join an unknown WLAN by
-DHCP alone. USB NCM provides networking and a serial console. The USB connection
-requests DHCP and also has `172.16.42.2/24`; the existing host sharing profile
-uses `172.16.42.1/24`. Other hosts can configure that address or share their
-connection. On networks without mDNS, find the DHCP lease in the router.
-
-An unconfigured Debian image uses **`debian` / `debian`**, requires a password
-change on first login, and permits no root SSH login. For the initial SSH
-password change use an interactive terminal (`ssh -t debian@s9plus.local`).
-USB serial is another initial-login route. The postmarketOS desktops use
-**`user` / `147147`**, with the normal greeter; change that password after login.
-All images generate unique SSH host keys and machine IDs on the phone.
-No reverse SSH tunnel is configured: the requirement is an SSH server.
-
-Prefer configuring a user/public key before flashing. Decompress the rootfs,
-then run:
-
-```
+```sh
 zstd -d s9plus-rootfs.img.zst
-python3 scripts/images/configure-image.py s9plus-rootfs.img \
+python3 scripts/images/configure-image.py s9plus-rootfs.img \\
   --user alice --ssh-public-key ~/.ssh/id_ed25519.pub
 ```
 
-Repeat `--ssh-public-key` for multiple keys. Keys are validated with ssh-keygen.
-Supplying keys without a password selects key-only SSH authentication. An
-optional `--password-file /private/path/password.txt` stores a SHA512 password
-hash, never the plaintext password; use it if password login is also wanted.
-The file `/etc/s9plus/first-boot.json` is applied once, before SSH/the greeter,
-and removed after successful setup. Preconfiguration changes the image checksum:
-regenerate SHA256SUMS before using the existing flash helper. These commands
-modify only a regular ext4 image file, not the connected phone.
+Preconfiguration changes the image checksum; regenerate SHA256SUMS before using
+it. Account password data, if configured, is removed after successful setup.
 
 ## Battery policy
 
-Headless Debian defaults to stop 65% / resume 63%. Both mobile images default
-to no added limit (stop 100%). All use the same `linux-s9plus` kernel package
-and provide configurable, persistent preservation:
+Headless Debian defaults to stop 65% / resume 63%; mobile images default to
+stop 100% / resume 98%. All use the same kernel and expose
+`s9plus-battery-preservation` to change the persistent thresholds. The kernel
+starts without an added limit and the image policy is applied during userspace
+boot. Sleep targets remain masked: deeper suspend and its sensor interactions
+have not been validated. Headless panel behavior and battery savings also need
+measurement.
 
-```
-sudo s9plus-battery-preservation --stop 80 --start 78
-sudo s9plus-battery-preservation --stop 65
-sudo s9plus-battery-preservation --stop 100
-```
+## Build and installation
 
-Saved settings survive reboot and package updates. The common kernel starts
-without an added limit; saved image policy applies during userspace boot, not
-in early boot or recovery. The kernel also exposes the
-standard power-supply threshold attributes. No desktop settings panel is added
-by this change; the command is available in either desktop's terminal. Firmware
-charge termination and thermal protection remain separate from this polling
-policy; fast charging is not enabled by these images.
-
-## Build/install boundaries
-
-Kernel packages must be released and the signed Pages repository deployed
-before dispatching image builds. The new workflow uses native ARM64 runners.
-Each artifact contains compressed ext4 USERDATA, BOOT, kernel/package manifests,
-installation notes and checksums. Use BOOT and USERDATA from the same artifact.
-No build workflow flashes a connected phone.
-
-Actual flashing replaces the selected device's installed system. Follow the
-existing [installation procedure](03-installing.md) and its partition/hash
-checks; retain recovery and backups. This migration has not authorized replacing
-the current Ubuntu hardware test installation. New images require their own
-boot/display/touch/network/charging trials; the November 12 Ubuntu driver results
-do not validate Debian/postmarketOS desktop behavior.
-
-Both postmarketOS images use PipeWire and WirePlumber, with `pipewire-pulse` for
-PulseAudio-compatible applications. On the phone, the audio service imports any
-missing Samsung ABOX firmware from the retained Android VENDOR partition,
-mounted read-only. The firmware stays on the device. The sensor runtime uses
-the owner's existing SYSTEM/VENDOR contents, and Bluetooth uses the owner's
-own address.
-Sleep targets remain masked because deeper CPU/system suspend is unvalidated and
-the sensor shim requires that restriction. Debian masks optional audio, Bluetooth and sensor services, while retaining
-the common graphics driver. Headless panel shutdown and standby consumption
-still need hardware testing; no power improvement is claimed.
+The kernel package repository must be available before image builds. Each
+artifact contains a compressed ext4 USERDATA image, a matching BOOT image,
+package/kernel manifests and checksums. Flashing replaces the installed system;
+follow [installation and recovery instructions](03-installing.md) and retain
+backups. A build does not flash a connected phone. New image variants must be
+validated for first boot, setup, touch, display, networking, battery and services.

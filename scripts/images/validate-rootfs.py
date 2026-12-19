@@ -30,7 +30,7 @@ if (root / 'var/lib/s9plus/first-boot-complete').exists():
     raise ValueError('first boot already ran in build environment')
 subprocess.run(['chroot', str(root), 'test', '-x', '/sbin/init'], check=True)
 subprocess.run(['chroot', str(root), 'test', '-x', '/usr/local/sbin/s9plus-first-boot'], check=True)
-for name in ('s9plus-first-boot.service','s9plus-cpuidle.service','usb-gadget.service','s9plus-battery-settings.service'):
+for name in ('s9plus-cpuidle.service','usb-gadget.service','s9plus-battery-settings.service'):
     path = root / 'etc/systemd/system/multi-user.target.wants' / name
     if not path.is_symlink():
         raise ValueError('required service not enabled: ' + name)
@@ -39,6 +39,8 @@ expected = {'start': 98, 'stop': 100} if desktop else {'start': 63, 'stop': 65}
 if json.loads((root / 'etc/s9plus/battery-preservation.json').read_text()) != expected:
     raise ValueError('incorrect image charging defaults')
 if not desktop:
+    if not (root / 'etc/systemd/system/multi-user.target.wants/s9plus-first-boot.service').is_symlink():
+        raise ValueError('Debian first-boot service not enabled')
     for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensorhub', 's9plus-sensors'):
         path = root / f'etc/systemd/system/{name}.service'
         if not path.is_symlink() or path.readlink() != Path('/dev/null'):
@@ -53,4 +55,18 @@ else:
                     'postmarketos-base-ui-audio-backend-pipewire', 'pipewire-pulse-systemd'], check=True)
     if not (root / 'etc/systemd/system/s9plus-audio.service.d/10-firmware.conf').is_file():
         raise ValueError('missing audio firmware staging dependency')
+    if (root / 'etc/s9plus/first-boot.json').exists():
+        raise ValueError('Nura GUI must not pre-create a user')
+    for line in (root / 'etc/passwd').read_text().splitlines():
+        fields = line.split(':')
+        if len(fields) >= 7 and fields[2].isdigit() and 1000 <= int(fields[2]) < 60000 and fields[5].startswith('/home/'):
+            raise ValueError('Nura GUI unexpectedly contains a pre-created user')
+    if variant == 'postmarketos-plasma':
+        subprocess.run(['chroot', str(root), 'apk', 'info', '-e', 'plasma-setup'], check=True)
+        if not (root / 'etc/systemd/system/multi-user.target.wants/plasma-setup.service').is_symlink():
+            raise ValueError('Plasma Setup not enabled')
+    elif variant == 'postmarketos-gnome-mobile':
+        subprocess.run(['chroot', str(root), 'apk', 'info', '-e', 'gnome-initial-setup', 'gdm'], check=True)
+    else:
+        raise ValueError('unsupported Nura image variant')
 print('Validated ' + variant + ' with ' + manifest['release'])

@@ -20,7 +20,7 @@ def install_file(root, source, target=None, mode=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
-    parser.add_argument('variant', choices=('debian-headless','postmarketos-plasma','postmarketos-phosh'))
+    parser.add_argument('variant', choices=('debian-headless','postmarketos-plasma','postmarketos-gnome-mobile'))
     args = parser.parse_args()
     root = args.root.resolve()
     desktop = args.variant != 'debian-headless'
@@ -66,8 +66,15 @@ def main():
             path.symlink_to('/dev/null')
         (root / 'etc/s9plus-sensors.disable').touch()
     if desktop:
-        (cfg / 'first-boot.json').write_text(json.dumps({'user':'user','fallback_password':'147147','force_password_change':False})+'\n')
-        (cfg / 'first-boot.json').chmod(0o600)
+        # Do not pre-create a user: the desktop's setup must create it.
+        (cfg / 'first-boot.json').unlink(missing_ok=True)
+        for name in ('usb-signaller.service', 'usb-signaller-developer-mode.service',
+                     'usb-signaller-mtp-mode.service', 'usb-signaller-tethering-mode.service',
+                     'usb-moded.service'):
+            path = root / 'etc/systemd/system' / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.unlink(missing_ok=True)
+            path.symlink_to('/dev/null')
     # Sensor wakelock shim and deeper CPU/system sleep remain unvalidated.
     for target in ('sleep','suspend','hibernate','hybrid-sleep','suspend-then-hibernate'):
         path = root / f'etc/systemd/system/{target}.target'
@@ -75,22 +82,25 @@ def main():
         path.unlink(missing_ok=True)
         path.symlink_to('/dev/null')
     # Use the existing CPU guard, with no automatic wider idle enablement.
-    services = ['NetworkManager.service', 'usb-gadget.service', 's9plus-first-boot.service',
+    services = ['NetworkManager.service', 'usb-gadget.service',
                 's9plus-cpuidle.service', 's9plus-battery-settings.service', 'avahi-daemon.service']
     ssh_service = 'ssh.service' if not desktop else 'sshd.service'
     if desktop:
-        drop = root / 'etc/systemd/system/sshd.service.d'
-        drop.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(root / 'etc/systemd/system/ssh.service.d/10-first-boot.conf',drop / '10-first-boot.conf')
+        (root / 'etc/systemd/system/ssh.service.d/10-first-boot.conf').unlink(missing_ok=True)
         services += ['s9plus-audio.service','s9plus-bluetooth.service','s9plus-sensors.service']
         bt = root / 'etc/systemd/system/s9plus-bluetooth.service.d'
         bt.mkdir(parents=True, exist_ok=True)
         (bt / '10-own-address.conf').write_text('[Unit]\nConditionPathExists=/var/lib/s9plus-bluetooth/bt_addr\n')
-        # The postmarketOS desktop package selects and enables its display manager.
-        display = (root / 'etc/systemd/system/display-manager.service').readlink().name
-        drop = root / f'etc/systemd/system/{display}.d'
-        drop.mkdir(parents=True, exist_ok=True)
-        (drop / '10-first-boot.conf').write_text('[Unit]\nRequires=s9plus-first-boot.service\nAfter=s9plus-first-boot.service\n')
+        if args.variant == 'postmarketos-plasma':
+            # Keep Plasma Mobile stopped if its account-creation setup fails.
+            drop = root / 'etc/systemd/system/plasma-mobile.service.d'
+            drop.mkdir(parents=True, exist_ok=True)
+            (drop / '10-setup.conf').write_text('[Unit]\nRequires=plasma-setup.service\nAfter=plasma-setup.service\n')
+            services += ['plasma-setup.service', 'plasma-mobile.service']
+        else:
+            services += ['gdm.service']
+    else:
+        services += ['s9plus-first-boot.service']
     subprocess.run(['chroot', str(root), 'systemctl', 'set-default', 'graphical.target' if desktop else 'multi-user.target'], check=True)
     services += [ssh_service]
     subprocess.run(['chroot', str(root), 'systemctl', 'enable', *services], check=True)

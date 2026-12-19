@@ -1,0 +1,24 @@
+#!/usr/bin/python3
+"""Connect Plasma Setup's new account to Nura's Plasma Mobile generator."""
+from pathlib import Path
+import pwd
+import subprocess
+
+
+def choose_account(accounts):
+    candidates = [p for p in accounts
+                  if 1000 <= p.pw_uid < 60000 and p.pw_dir.startswith('/home/')
+                  and p.pw_shell not in ('/sbin/nologin', '/usr/sbin/nologin', '/bin/false')]
+    if len(candidates) != 1:
+        raise ValueError('Expected exactly one newly created regular account')
+    return candidates[0].pw_name
+
+
+def main():
+    name = choose_account(pwd.getpwall())
+    Path('/etc/default_user').write_text(name + '\n')
+    subprocess.run(['systemctl', 'daemon-reload'], check=True)
+
+
+if __name__ == '__main__':
+    main()

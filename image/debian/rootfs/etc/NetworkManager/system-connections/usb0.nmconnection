@@ -4,6 +4,7 @@ uuid=8a4855ca-8112-413e-bb2d-1d5160fdc047
 type=ethernet
 interface-name=usb0
 autoconnect=true
+autoconnect-priority=100
 [ethernet]
 [ipv4]
 method=auto

@@ -1,0 +1,12 @@
+{
+  "release": "v26.12",
+  "alpine": "3.25",
+  "pmbootstrap": {
+    "url": "https://gitlab.nura.eco/nura/pmbootstrap.git",
+    "commit": "c062aa7662b709139815d37ebbb5a0b35e23dc66"
+  },
+  "pmaports": {
+    "url": "https://gitlab.nura.eco/nura/pmaports.git",
+    "commit": "c1ee6478d9693db31d447423e9202990924b6336"
+  }
+}
