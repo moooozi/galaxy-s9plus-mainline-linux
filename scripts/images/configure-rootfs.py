@@ -54,7 +54,8 @@ def main():
             install_file(root, base / relative)
     # This image boots directly from the kernel's embedded initramfs into
     # USERDATA; no separate distro boot partition or generated boot.img.
-    (root / 'etc/fstab').write_text('/dev/disk/by-partlabel/USERDATA / ext4 defaults,noatime 0 1\n')
+    options = 'defaults,noatime' if desktop else 'defaults,noatime,x-systemd.growfs'
+    (root / 'etc/fstab').write_text(f'/dev/disk/by-partlabel/USERDATA / ext4 {options} 0 1\n')
     (root / 'etc/hostname').write_text('s9plus\n')
     (root / 'etc/hosts').write_text('127.0.0.1 localhost\n127.0.1.1 s9plus\n::1 localhost ip6-localhost\n')
     (root / 'etc/machine-info').write_text('CHASSIS=' + ('handset' if desktop else 'embedded') + '\n')

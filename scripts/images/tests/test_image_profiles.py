@@ -38,6 +38,7 @@ class ImageProfiles(unittest.TestCase):
                     self.assertEqual(name in enabled, not desktop)
                     self.assertEqual((root / 'usr/lib/systemd/system' / name).is_file(), not desktop)
                 self.assertEqual((root / 'etc/systemd/logind.conf.d/20-s9plus-headless.conf').is_file(), not desktop)
+                self.assertEqual('x-systemd.growfs' in (root / 'etc/fstab').read_text(), not desktop)
                 self.assertNotIn('s9plus-cpuidle.service', enabled)
                 self.assertIn('graphical.target' if desktop else 'multi-user.target', commands[0])
                 for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensors'):

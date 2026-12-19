@@ -38,6 +38,9 @@ available for recovery if the display or networking fails. The offline
 not the Nura GUI images.
 
 Debian starts `sshd`, uses DHCP on LAN and advertises `s9plus.local` via mDNS.
+Debian uses systemd's `x-systemd.growfs` mount option to grow the root
+filesystem to fill the existing USERDATA partition. Systemd checks at boot
+and does nothing when the filesystem already fills the partition.
 An unconfigured image uses `debian` / `debian` and requires a password change
 on first login. Public-key account configuration is available before flashing:
 

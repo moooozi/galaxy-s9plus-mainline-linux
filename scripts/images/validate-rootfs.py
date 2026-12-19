@@ -47,6 +47,12 @@ if not desktop:
     for service in ('s9plus-headless.service', 's9plus-shutdown-display.service'):
         if not (root / 'etc/systemd/system/multi-user.target.wants' / service).is_symlink():
             raise ValueError('headless service not enabled: ' + service)
+    if not (root / 'usr/lib/systemd/systemd-growfs').is_file():
+        raise ValueError('missing systemd filesystem grow helper')
+    fstab = (root / 'etc/fstab').read_text().splitlines()
+    if not any(len(fields := line.split()) >= 4 and fields[1] == '/' and
+               'x-systemd.growfs' in fields[3].split(',') for line in fstab):
+        raise ValueError('Debian root must request systemd filesystem growth')
     for program in ('s9plus-headless', 's9plus-shutdown-display'):
         subprocess.run(['chroot', str(root), 'test', '-x', '/usr/local/sbin/' + program], check=True)
     if not (root / 'etc/systemd/logind.conf.d/20-s9plus-headless.conf').is_file():
