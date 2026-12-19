@@ -1,10 +1,10 @@
-# Galaxy S9+ direction — updated 2026-11-13
+# Galaxy S9+ direction — updated 2026-12-19
 
 User-approved direction, superseding the Ubuntu image roadmap:
 
-- Switch to Debian and postmarketOS.
+- Use Debian headless and Nura mobile images.
 - Maintain one shared kernel with full hardware support for all three images.
-- Produce three images: postmarketOS with Plasma Mobile, Nura with
+- Produce three images: Nura with Plasma Mobile, Nura with
   GNOME Mobile, and vanilla Debian without a desktop using the shared kernel and
   an enabled SSH server (clarified: no reverse SSH tunnel).
 - Move kernel releases into a separate repository with GitHub Actions building
@@ -23,9 +23,8 @@ User-approved direction, superseding the Ubuntu image roadmap:
 - Consult the LineageOS 24 sources for charging-limit and fast-charging support
   as needed; fast charging is not enabled by this change.
 
-Immediate priority: repair, test and integrate the existing kernel drivers,
-then push the validated changes before implementing the image/repository split.
-Keep the existing installed system available for hardware validation meanwhile.
+Keep the installed phone available for hardware validation. New images and
+first-boot setup require device testing before they can be considered validated.
 
 Decisions confirmed during the split:
 
@@ -42,4 +41,4 @@ Decisions confirmed during the split:
 
 Implementation/build evidence and installation instructions are in
 [new-images.md](new-images.md). Local build checks do not establish new-device
-hardware validation. Keep the installed Ubuntu test system available.
+hardware validation. Keep the installed phone available.

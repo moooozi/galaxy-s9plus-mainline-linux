@@ -14,9 +14,12 @@ There is no Phosh image. `image/postmarketos/upstream.json` pins upstream
 pmbootstrap and pmaports commits; the build delegates recursive UI recommendations
 and provider selection to pmbootstrap and records both the inputs and installed
 packages. A small S9+ integration layer is still necessary for this kernel,
-firmware, BOOT format, USB gadget, charging and hardware services. The build
-selects the PipeWire audio provider. It masks Nura's USB mode service because the
-S9+ gadget provides the console and networking.
+firmware, BOOT format, USB gadget, charging and hardware services. The rootfs
+assembly and packaging remain our S9+ builder; this does not run the complete
+pmbootstrap install process. The build selects the PipeWire audio provider. It
+masks Nura's USB mode service because the S9+ gadget provides the console and
+networking. The pinned upstream commits make this build repeatable, and require
+an intentional update when adopting a later Nura release.
 
 ## First boot and access
 
