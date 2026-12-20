@@ -10,7 +10,10 @@ root = Path(sys.argv[1]).resolve()
 variant = sys.argv[2]
 flavor = 'unified'
 manifest = json.loads((root / f'usr/share/s9plus-kernel/{flavor}/kernel-manifest.json').read_text())
-if manifest['variant'] != flavor or manifest['release'] != manifest['version'] + '-s9plus':
+release = manifest['version'] + '-s9plus'
+if manifest['variant'] != flavor or manifest['release'] not in (
+    release, f"{release}-r{manifest.get('revision')}",
+):
     raise ValueError('image/kernel variant mismatch')
 boot = root / f'usr/share/s9plus-kernel/{flavor}/boot-s9plus.img'
 if hashlib.file_digest(boot.open('rb'), 'sha256').hexdigest() != manifest['boot_sha256']:
