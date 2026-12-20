@@ -12,7 +12,7 @@ mkdir -p "$work" "$out"
 mounts=()
 cleanup() { for path in "${mounts[@]}"; do umount -R "$path" || true; done; }
 trap cleanup EXIT
-debootstrap --arch=arm64 --variant=minbase --include=ca-certificates --foreign \
+debootstrap --arch=arm64 --include=ca-certificates --foreign \
     --keyring=/usr/share/keyrings/debian-archive-keyring.gpg trixie "$root" https://deb.debian.org/debian
 if [ "$(uname -m)" != aarch64 ]; then cp /usr/bin/qemu-aarch64-static "$root/usr/bin/"; fi
 [ ! -L "$root/proc" ] || rm "$root/proc"
@@ -34,9 +34,10 @@ cp "$repo/image/releases/keys/archive.asc" "$root/etc/apt/keyrings/s9plus-kernel
 printf 'deb [arch=arm64 signed-by=/etc/apt/keyrings/s9plus-kernel.asc] %s/apt stable main\n' "$base" > "$root/etc/apt/sources.list.d/s9plus-kernel.list"
 chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update
 chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive S9PLUS_IMAGE_BUILD=1 \
-    apt-get install -y --no-install-recommends systemd-sysv udev dbus openssh-server sudo \
-    network-manager avahi-daemon python3 kmod util-linux iproute2 iputils-ping \
-    ca-certificates locales tzdata bash linux-s9plus
+    apt-get install -y openssh-server sudo network-manager avahi-daemon \
+    python3 linux-s9plus tasksel
+# Include Debian's standard system utilities and their recommended packages.
+chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive tasksel install standard
 python3 "$repo/scripts/images/configure-rootfs.py" "$root" debian-headless
 chroot "$root" dpkg-query -W > "$out/package-manifest.txt"
 chroot "$root" apt-get clean

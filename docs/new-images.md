@@ -9,6 +9,10 @@ The `distribution-images.yml` workflow builds three images with the shared
 | `postmarketos-plasma` | Nura v26.12 / Alpine v3.25 | Plasma Mobile |
 | `postmarketos-gnome-mobile` | Nura v26.12 / Alpine v3.25 | GNOME Mobile |
 
+The Debian image uses debootstrap's default base and Debian's standard system
+utilities task, with normal APT recommendations. It also includes SSH,
+NetworkManager, and the S9+ headless integration.
+
 Nura was previously called postmarketOS; the existing image IDs retain that name.
 There is no Phosh image. `image/postmarketos/upstream.json` pins upstream
 pmbootstrap and pmaports commits; the build delegates recursive UI recommendations
