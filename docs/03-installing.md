@@ -1,5 +1,8 @@
 # Install a mobile image
 
+> Historical instructions: the Ubuntu mobile image workflow described here
+> has been retired. Do not expect new artifacts from its old Actions link.
+
 For the **Exynos Galaxy S9+ SM-G965F (star2lte)**, with an unlocked bootloader
 and working TWRP already installed. These instructions start from TWRP; they do
 not cover bootloader unlocking or installing recovery.

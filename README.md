@@ -1,65 +1,19 @@
-# Linux on the Galaxy S9+
+# Linux on star2lte
 
-Development now targets Debian and postmarketOS, with full and embedding kernel
-variants and a separate kernel package repository. See the
-[November 12 plan](docs/new-plan.md). Driver integration and hardware testing
-come first; the new images and external repository are not implemented yet.
-
-The Ubuntu installation and build instructions below remain a reference for
-the existing hardware test system. Ubuntu image builds are now manual only.
+This repository contains image and recovery tooling for Samsung star2lte
+(SM-G965F). Current development focuses on a headless Debian image. Kernel and
+uniLoader work lives in the separate [kernel repository](https://github.com/moooozi/galaxy-s9plus-kernel),
+where the move to Debian kernel sources and arm64 configuration is in progress.
+The new kernel is a local trial; its signed package and image integration are
+not complete.
 
 [![checks](https://github.com/moooozi/galaxy-s9plus-mainline-linux/actions/workflows/build.yml/badge.svg)](https://github.com/moooozi/galaxy-s9plus-mainline-linux/actions/workflows/build.yml)
-[![Mobile images](https://github.com/moooozi/galaxy-s9plus-mainline-linux/actions/workflows/mobile-images.yml/badge.svg)](https://github.com/moooozi/galaxy-s9plus-mainline-linux/actions/workflows/mobile-images.yml)
 
-Ubuntu 26.10 ARM64 on the **Exynos Samsung Galaxy S9+ SM-G965F (star2lte)**,
-with mainline Linux and uniLoader. Snapdragon models are unsupported.
-
-The image pipeline builds two separate variants:
-
-| Image artifact | Interface |
-| --- | --- |
-| `s9plus-kde-mobile` | KDE Plasma Mobile, with settings launchers, network/Bluetooth integration, Plasma Keyboard and basic KDE apps |
-| `s9plus-gnome-mobile` | Actual GNOME Mobile: matching patched Shell, Mutter and Settings Daemon, with GNOME apps |
-
-These replace the earlier combined image, which contained Plasma Mobile and
-**desktop GNOME**. KDE uses SDDM; GNOME Mobile uses GDM. The new GNOME image is
-not stock desktop GNOME with a mobile theme.
-
-## Build and download
-
-Run [Mobile images](https://github.com/moooozi/galaxy-s9plus-mainline-linux/actions/workflows/mobile-images.yml)
-manually in Actions. Each successful image job uploads a bundle
-containing a compressed rootfs, matching uniLoader BOOT, checksums, package/kernel
-manifests and install instructions. Artifacts are retained for 30 days.
-No GitHub Release is created automatically. New workflows must be pushed and
-complete successfully before downloadable images exist.
-
-The kernel tracks the **newest supported 7.3.x patch at build time**, with no
-patch pin. The exact selected tag and commit are recorded once per build.
-Every required FUSE, speaker and Bluetooth module is rebuilt for that kernel.
-Release candidates, EOL releases and silent minor-version fallbacks are excluded.
-
-GNOME Mobile compiles in a separate reusable workflow in this repository,
-natively on GitHub ARM64 runners inside the target Ubuntu 26.10 userspace.
-The image assembly job installs its checked Debian package artifact. KDE uses
-Ubuntu's packages and does not depend on the GNOME build succeeding.
-[Build placement decision and pipeline details](docs/08-image-pipelines.md).
-
-## Install
-
-Start with an unlocked bootloader and working TWRP already installed.
-Download one image bundle and follow [the installation instructions](docs/03-installing.md).
-They cover checksum verification, unmounting USERDATA, verified rootfs/BOOT
-flashing and first boot; bootloader unlocking and TWRP installation are excluded.
-
-Installing the rootfs replaces the operating system and user data on USERDATA.
-The flash helpers preserve RECOVERY, EFS, modem, VENDOR and bootloader partitions.
-Use the BOOT and rootfs from the same bundle so the modules match the kernel.
-
-Development images use **`ubuntu` / `changeme`**; change the password after
-installation. USB networking exposes the phone at `172.16.42.2`, with the host
-at `172.16.42.1/24`. The rootfs expands on first boot and generates unique SSH
-host keys. Each variant starts its selected mobile shell automatically.
+The [image pipeline notes](docs/08-image-pipelines.md) record Debian image
+experiments. Previously documented Ubuntu mobile image workflows and their
+upstream kernel builder have been retired; their documentation below is
+historical. Building or flashing any image replaces data only when explicitly
+requested and requires a matching BOOT, module set and working recovery.
 
 ## Verified hardware and remaining work
 
