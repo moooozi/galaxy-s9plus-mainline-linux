@@ -54,7 +54,7 @@ if [ "$#" -gt 0 ]; then
 fi
 in_root() { chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive S9PLUS_IMAGE_BUILD=1 "$@"; }
 in_root apt-get update
-in_root apt-get install -y tasksel sudo network-manager avahi-daemon "${kernel[@]}"
+in_root apt-get install -y tasksel sudo network-manager avahi-daemon apparmor "${kernel[@]}"
 in_root tasksel install standard
 in_root apt-get install -y task-ssh-server
 rm -rf "$root/tmp/s9plus-kernel"
