@@ -13,6 +13,7 @@ manifest = json.loads((root / f'usr/share/s9plus-kernel/{flavor}/kernel-manifest
 release = manifest['version'] + '-s9plus'
 if manifest['variant'] != flavor or manifest['release'] not in (
     release, f"{release}-r{manifest.get('revision')}",
+    f"{manifest['version']}-r{manifest.get('revision')}",
 ):
     raise ValueError('image/kernel variant mismatch')
 boot = root / f'usr/share/s9plus-kernel/{flavor}/boot-s9plus.img'
