@@ -64,14 +64,22 @@ if not desktop:
         path = root / f'etc/systemd/system/{name}.service'
         if not path.is_symlink() or path.readlink() != Path('/dev/null'):
             raise ValueError('headless hardware helper must remain masked: ' + name)
-    packages = subprocess.check_output(['chroot', str(root), 'dpkg-query', '-W', '-f=${binary:Package}\n'], text=True).splitlines()
-    udev_status = subprocess.run(['chroot', str(root), 'dpkg-query', '-W', '-f=${db:Status-Status}', 'udev'],
-                                 text=True, capture_output=True)
-    if udev_status.returncode != 0 or udev_status.stdout.strip() != 'installed':
-        raise ValueError('headless image requires udev for USB networking and serial device discovery')
-    forbidden = ('gnome-shell','plasma-mobile','phosh','gdm3','sddm','bluez','pipewire')
-    if set(packages).intersection(forbidden):
-        raise ValueError('headless image contains a desktop/audio/Bluetooth stack')
+    status = subprocess.check_output(
+        ['chroot', str(root), 'dpkg-query', '-W', '-f=${Package}\t${db:Status-Status}\n'], text=True)
+    packages = {name for name, state in (line.split('\t') for line in status.splitlines())
+                if state == 'installed'}
+    required = {'apparmor', 'udev', 'network-manager', 'openssh-server', 'linux-s9plus'}
+    if missing := required - packages:
+        raise ValueError(f'headless image is missing required packages: {sorted(missing)}')
+    for service in ('apparmor.service', 'NetworkManager.service', 'ssh.service', 'serial-getty@ttyGS0.service'):
+        subprocess.run(['chroot', str(root), 'systemctl', 'is-enabled', service], check=True)
+    forbidden = {'gnome-shell', 'plasma-mobile', 'phosh', 'gdm3', 'sddm', 'bluez', 'pipewire',
+                 'cloud-init', 'cloud-initramfs-growroot', 'netplan.io', 'netplan-generator', 'systemd-resolved'}
+    unwanted = (packages & forbidden) | {name for name in packages
+                                         if name.startswith(('linux-image-', 'grub', 'shim-'))
+                                         and name != 'linux-image-' + manifest['release']}
+    if unwanted:
+        raise ValueError(f'headless image contains unwanted packages: {sorted(unwanted)}')
 else:
     (root / 'etc/apk/repositories').read_text().index('https://moooozi.github.io/galaxy-s9plus-kernel/apk')
     subprocess.run(['chroot', str(root), 'apk', 'info', '-e',

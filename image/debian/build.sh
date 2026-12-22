@@ -1,5 +1,5 @@
 #!/bin/bash
-# Debian 13 headless image. Installs a released shared kernel package; no compiler.
+# Debian 13 headless image. Optionally pass the local kernel .debs for a test build.
 set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 work=${WORK:-$repo/.build/debian-headless}
@@ -9,41 +9,56 @@ base=https://moooozi.github.io/galaxy-s9plus-kernel
 [ "$(id -u)" = 0 ] || { echo 'Run in the build container as root' >&2; exit 1; }
 [ ! -e "$root" ] || { echo 'Use a fresh work directory' >&2; exit 1; }
 mkdir -p "$work" "$out"
-mounts=()
-cleanup() { for path in "${mounts[@]}"; do umount -R "$path" || true; done; }
-trap cleanup EXIT
 debootstrap --arch=arm64 --include=ca-certificates --foreign \
     --keyring=/usr/share/keyrings/debian-archive-keyring.gpg trixie "$root" https://deb.debian.org/debian
 if [ "$(uname -m)" != aarch64 ]; then cp /usr/bin/qemu-aarch64-static "$root/usr/bin/"; fi
 [ ! -L "$root/proc" ] || rm "$root/proc"
 mkdir -p "$root"/{proc,sys,dev,run}
 chroot "$root" /debootstrap/debootstrap --second-stage
-mount -t proc proc "$root/proc"; mounts=("$root/proc")
-mount -t sysfs sysfs "$root/sys"; mounts=("$root/sys" "${mounts[@]}")
-mount --rbind /dev "$root/dev"; mount --make-rslave "$root/dev"; mounts=("$root/dev" "${mounts[@]}")
-mount -t tmpfs tmpfs "$root/run"; mounts=("$root/run" "${mounts[@]}")
+mount --bind "$root" "$root"
+trap 'umount -R "$root"' EXIT
+mount --make-private "$root"
+mount -t proc proc "$root/proc"
+mount -t sysfs sysfs "$root/sys"
+mount --rbind /dev "$root/dev"
+mount --make-rslave "$root/dev"
+mount -t tmpfs tmpfs "$root/run"
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"; chmod 755 "$root/usr/sbin/policy-rc.d"
 cp /etc/resolv.conf "$root/etc/resolv.conf"
 cat > "$root/etc/apt/sources.list" <<'SOURCES'
 deb https://deb.debian.org/debian trixie main non-free-firmware
 deb https://deb.debian.org/debian trixie-updates main non-free-firmware
 deb https://security.debian.org/debian-security trixie-security main non-free-firmware
+deb https://deb.debian.org/debian trixie-backports main
 SOURCES
+cat > "$root/etc/apt/preferences.d/s9plus-linux-base" <<'PREFERENCES'
+Package: linux-base
+Pin: release n=trixie-backports
+Pin-Priority: 500
+PREFERENCES
 mkdir -p "$root/etc/apt/keyrings"
 cp "$repo/image/releases/keys/archive.asc" "$root/etc/apt/keyrings/s9plus-kernel.asc"
 printf 'deb [arch=arm64 signed-by=/etc/apt/keyrings/s9plus-kernel.asc] %s/apt stable main\n' "$base" > "$root/etc/apt/sources.list.d/s9plus-kernel.list"
-chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update
-chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive S9PLUS_IMAGE_BUILD=1 \
-    apt-get install -y openssh-server sudo network-manager avahi-daemon \
-    python3 linux-s9plus tasksel
-# Include Debian's standard system utilities and their recommended packages.
-chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive tasksel install standard
+kernel=(linux-s9plus)
+if [ "$#" -gt 0 ]; then
+    kernel=()
+    for package in "$@"; do
+        path=/tmp/s9plus-kernel/${package##*/}
+        install -D -m 0644 "$package" "$root$path"
+        kernel+=("$path")
+    done
+fi
+in_root() { chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive S9PLUS_IMAGE_BUILD=1 "$@"; }
+in_root apt-get update
+in_root apt-get install -y tasksel sudo network-manager avahi-daemon "${kernel[@]}"
+in_root tasksel install standard
+in_root apt-get install -y task-ssh-server
+rm -rf "$root/tmp/s9plus-kernel"
 python3 "$repo/scripts/images/configure-rootfs.py" "$root" debian-headless
-chroot "$root" dpkg-query -W > "$out/package-manifest.txt"
-chroot "$root" apt-get clean
+in_root dpkg-query -W > "$out/package-manifest.txt"
+in_root apt-get clean
 rm -rf "$root/var/lib/apt/lists/"*
-# Preserve a working resolver on the image while NetworkManager starts.
-rm -f "$root/etc/resolv.conf"
-ln -s /run/NetworkManager/resolv.conf "$root/etc/resolv.conf"
-cleanup; mounts=()
+ln -sfnT /run/NetworkManager/resolv.conf "$root/etc/resolv.conf"
+umount -R "$root"
+trap - EXIT
 bash "$repo/scripts/images/finish-image.sh" "$root" "$out" debian-headless
