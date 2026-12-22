@@ -2,8 +2,8 @@
 
 Two things live here.
 
-**The initramfs init scripts**, built into the kernel image by
-`scripts/build/build71.sh`:
+**The historical initramfs init scripts**, previously built into the kernel
+image by the retired `scripts/build/build71.sh`:
 
 | | |
 |---|---|

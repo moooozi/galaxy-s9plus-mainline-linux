@@ -1,5 +1,10 @@
 # Mobile image pipelines and GNOME build placement
 
+> The upstream-kernel and Ubuntu mobile workflows described below are
+> historical and have been retired. Current star2lte kernel work uses Debian
+> sources in the separate kernel repository. The Debian image sections remain
+> useful as records of the image builder and its validation.
+
 The default pipeline produces **two Ubuntu 26.10 ARM64 images**: KDE Plasma
 Mobile and GNOME Mobile. The historical `image/ubuntu-26.10` builder preserves
 the previously installed combined image; new workflows use `image/mobile`.

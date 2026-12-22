@@ -1,8 +1,8 @@
-> This page preserves the earlier kernel/Ubuntu 24.04 build procedure.
-> For the current separate Ubuntu 26.10 KDE/GNOME Mobile pipelines, use
-> [08-image-pipelines.md](08-image-pipelines.md) and
-> [image/mobile/README.md](../image/mobile/README.md).
-> New image builds resolve the latest supported 7.3.x patch rather than 7.1.
+> This page preserves the retired kernel/Ubuntu 24.04 build procedure. Its
+> kernel build scripts are no longer maintained in this image repository; new
+> star2lte kernel work lives in the separate `galaxy-s9plus-kernel` repository.
+> The earlier Ubuntu mobile pipelines are also documented in
+> [08-image-pipelines.md](08-image-pipelines.md) for historical reference.
 
 # Building
 
