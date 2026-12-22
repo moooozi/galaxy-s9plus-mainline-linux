@@ -32,6 +32,10 @@ deb https://security.debian.org/debian-security trixie-security main non-free-fi
 deb https://deb.debian.org/debian trixie-backports main
 SOURCES
 cat > "$root/etc/apt/preferences.d/s9plus-linux-base" <<'PREFERENCES'
+Package: *
+Pin: release n=trixie-backports
+Pin-Priority: -1
+
 Package: linux-base
 Pin: release n=trixie-backports
 Pin-Priority: 500
