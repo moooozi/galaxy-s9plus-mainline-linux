@@ -102,3 +102,14 @@ package/kernel manifests and checksums. Flashing replaces the installed system;
 follow [installation and recovery instructions](03-installing.md) and retain
 backups. A build does not flash a connected phone. New image variants must be
 validated for first boot, setup, touch, display, networking, battery and services.
+
+`distribution-images.yml` builds test artifacts for all three variants on
+manual dispatch. The separate `Debian headless image release` workflow is also
+manual only for now: dispatch it with `publish` enabled to build the Debian
+image from the current published kernel, sign its checksums and git tag, and
+publish a GitHub Release. Release tags are `vYYMMDD.N` using the UTC date and an
+image revision starting at `0` (for example `v261222.0`). An empty `revision`
+input selects the next unused revision for that date; an explicit non-negative
+integer can be supplied. Existing tags are never replaced. Release assets are
+the same verified bundle (`boot-s9plus.img`, `s9plus-rootfs.img.zst`, manifests,
+`INSTALL.md`, checksums, signature and signing key). It has no schedule yet.

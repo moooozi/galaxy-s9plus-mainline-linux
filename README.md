@@ -4,8 +4,8 @@ This repository contains image and recovery tooling for Samsung star2lte
 (SM-G965F). Current development focuses on a headless Debian image. Kernel and
 uniLoader work lives in the separate [kernel repository](https://github.com/moooozi/galaxy-s9plus-kernel),
 where the move to Debian kernel sources and arm64 configuration is in progress.
-The new kernel is a local trial; its signed package and image integration are
-not complete.
+The Debian headless image consumes the published kernel packages and has a
+manually dispatched signed release workflow.
 
 [![checks](https://github.com/moooozi/galaxy-s9plus-mainline-linux/actions/workflows/build.yml/badge.svg)](https://github.com/moooozi/galaxy-s9plus-mainline-linux/actions/workflows/build.yml)
 

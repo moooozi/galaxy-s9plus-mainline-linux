@@ -1,0 +1,163 @@
+name: Debian headless image release
+run-name: Debian headless image release ${{ inputs.revision == '' && 'next date revision' || format('revision {0}', inputs.revision) }}
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Image revision for today's UTC date (empty picks the next unused revision)
+        type: string
+        required: false
+        default: ''
+      publish:
+        description: Sign the git tag and publish the GitHub release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: debian-headless-image-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 180
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Resolve release tag
+        id: release
+        env:
+          REVISION_INPUT: ${{ inputs.revision }}
+        run: |
+          date=$(date -u +%y%m%d)
+          prefix="v${date}."
+          if [ -n "$REVISION_INPUT" ]; then
+            if [[ ! "$REVISION_INPUT" =~ ^(0|[1-9][0-9]*)$ ]]; then
+              echo "invalid image revision: $REVISION_INPUT" >&2
+              exit 1
+            fi
+            revision="$REVISION_INPUT"
+          else
+            revision=-1
+            refs=$(git ls-remote --tags --refs origin "refs/tags/${prefix}*" | awk '{print $2}')
+            for ref in $refs; do
+              suffix="${ref#"refs/tags/${prefix}"}"
+              if [[ "$suffix" =~ ^(0|[1-9][0-9]*)$ ]] && (( suffix > revision )); then
+                revision="$suffix"
+              fi
+            done
+            revision=$((revision + 1))
+          fi
+          tag="${prefix}${revision}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Building ${tag}"
+      - name: Check release tag is unused
+        if: inputs.publish == true
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
+            echo "Tag $TAG already exists; refusing to replace a release" >&2
+            exit 1
+          fi
+      - name: Import owner GPG signing key
+        uses: ./.github/actions/gpg-signing
+        with:
+          private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          fingerprint: ${{ vars.GPG_SIGNING_KEY_FINGERPRINT }}
+      - name: Prepare runner-owned output directory
+        run: mkdir -p dist/debian-headless
+      - name: Assemble Debian from released kernel packages
+        run: |
+          docker run --privileged --rm -v "$PWD:/work" -w /work ubuntu:24.04 bash -ec '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y --no-install-recommends debootstrap debian-archive-keyring \
+              e2fsprogs zstd python3 ca-certificates
+            bash image/debian/build.sh
+          '
+      - name: Verify image bundle
+        run: |
+          (cd dist/debian-headless && sha256sum -c SHA256SUMS)
+          zstd -t dist/debian-headless/s9plus-rootfs.img.zst
+      - name: Sign image checksums
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          "$GPG_SIGNING_WRAPPER" --armor --detach-sign \
+            --output dist/debian-headless/SHA256SUMS.asc \
+            dist/debian-headless/SHA256SUMS
+          cp "$GPG_PUBLIC_KEY_FILE" dist/debian-headless/signing-key.asc
+      - uses: actions/upload-artifact@v7
+        with:
+          name: s9plus-debian-headless
+          path: dist/debian-headless/
+          compression-level: 0
+          retention-days: 30
+      - name: Remove ephemeral GPG keyring
+        if: always()
+        run: python3 .github/actions/gpg-signing/cleanup.py
+  publish:
+    needs: build
+    if: inputs.publish == true
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: s9plus-debian-headless
+          path: dist/debian-headless
+      - name: Verify downloaded image bundle
+        run: |
+          (cd dist/debian-headless && sha256sum -c SHA256SUMS)
+          zstd -t dist/debian-headless/s9plus-rootfs.img.zst
+          verify=$(mktemp -d)
+          chmod 700 "$verify"
+          gpg --batch --homedir "$verify" --import image/releases/keys/archive.asc
+          gpg --batch --homedir "$verify" --verify \
+            dist/debian-headless/SHA256SUMS.asc dist/debian-headless/SHA256SUMS
+          rm -rf "$verify"
+      - name: Import owner GPG signing key
+        uses: ./.github/actions/gpg-signing
+        with:
+          private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          fingerprint: ${{ vars.GPG_SIGNING_KEY_FINGERPRINT }}
+      - name: Publish signed Debian headless release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
+            echo "Tag $TAG already exists; refusing to replace a release" >&2
+            exit 1
+          fi
+          kernel=$(python3 -c 'import json; print(json.load(open("dist/debian-headless/kernel-manifest.json"))["release"])')
+          git -c user.name=moooozi -c user.email=92719420+moooozi@users.noreply.github.com \
+            tag -s "$TAG" "$GITHUB_SHA" -m "Galaxy S9+ Debian headless image $TAG"
+          git push origin "refs/tags/$TAG"
+          gh release create "$TAG" dist/debian-headless/* --verify-tag --draft \
+            --title "Galaxy S9+ Debian headless $TAG" \
+            --notes "Debian headless image for star2lte with kernel $kernel. Bundle, manifests, checksums and signature; see INSTALL.md."
+          mkdir -p dist/release-check
+          gh release download "$TAG" --dir dist/release-check
+          for file in dist/debian-headless/*; do
+            cmp "$file" "dist/release-check/${file##*/}"
+          done
+          (cd dist/release-check && sha256sum -c SHA256SUMS)
+          verify=$(mktemp -d)
+          chmod 700 "$verify"
+          gpg --batch --homedir "$verify" --import image/releases/keys/archive.asc
+          gpg --batch --homedir "$verify" --verify dist/release-check/SHA256SUMS.asc dist/release-check/SHA256SUMS
+          rm -rf "$verify"
+          gh release edit "$TAG" --draft=false
+      - name: Remove ephemeral GPG keyring
+        if: always()
+        run: python3 .github/actions/gpg-signing/cleanup.py
