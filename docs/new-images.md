@@ -9,10 +9,11 @@ The `distribution-images.yml` workflow builds three images with the shared
 | `postmarketos-plasma` | Nura v26.12 / Alpine v3.25 | Plasma Mobile |
 | `postmarketos-gnome-mobile` | Nura v26.12 / Alpine v3.25 | GNOME Mobile |
 
-The Debian image uses debootstrap's default base and the Debian installer’s
-Standard system utilities and SSH server tasks. APT follows its normal
-recommendations, including AppArmor from the S9+ kernel package. NetworkManager
-and the S9+ headless services provide handset networking and setup.
+The Debian image is bootstrapped directly with debootstrap's default base and
+installs the Debian installer’s Standard system utilities and SSH server tasks.
+APT follows its normal recommendations, including AppArmor from the S9+ kernel
+package. NetworkManager and the S9+ headless services provide handset
+networking and setup.
 
 Nura was previously called postmarketOS; the existing image IDs retain that name.
 There is no Phosh image. `image/postmarketos/upstream.json` pins upstream
@@ -72,6 +73,14 @@ This does not change the ordinary boot path when power is connected.
 The RGB LED requires a kernel with the MAX77705 LED driver and S9+ LED device
 tree entries. The display, LED and button behavior should be validated on the
 phone; connector state alone is not a measurement of display power.
+
+The headless image disables the 3D GPU modules (`panfrost`, `s9p_g3d_pd`,
+`s9p_g3d`) by default through `/etc/modprobe.d/s9plus-headless-gpu.conf`. The
+display controller (DECON) and bootloader framebuffer driver are built into the
+kernel, so panel blanking and shutdown feedback remain available. Removing or
+editing that file re-enables the GPU persistently. The policy also honors the
+kernel command line argument `s9plus.gpu=1` when the boot command line permits
+extra arguments; the current kernel forces its built-in command line.
 
 ## Battery policy
 

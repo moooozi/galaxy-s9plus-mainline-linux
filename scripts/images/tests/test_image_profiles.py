@@ -38,6 +38,13 @@ class ImageProfiles(unittest.TestCase):
                     self.assertEqual(name in enabled, not desktop)
                     self.assertEqual((root / 'usr/lib/systemd/system' / name).is_file(), not desktop)
                 self.assertEqual((root / 'etc/systemd/logind.conf.d/20-s9plus-headless.conf').is_file(), not desktop)
+                gpu_policy = root / 'etc/modprobe.d/s9plus-headless-gpu.conf'
+                self.assertEqual(gpu_policy.is_file(), not desktop)
+                if not desktop:
+                    content = gpu_policy.read_text()
+                    for module in ('panfrost', 's9p_g3d_pd', 's9p_g3d'):
+                        self.assertIn(f'install {module} ', content)
+                    self.assertIn('s9plus.gpu=1', content)
                 self.assertEqual('x-systemd.growfs' in (root / 'etc/fstab').read_text(), not desktop)
                 self.assertNotIn('s9plus-cpuidle.service', enabled)
                 self.assertIn('graphical.target' if desktop else 'multi-user.target', commands[0])

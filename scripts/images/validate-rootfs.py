@@ -61,6 +61,14 @@ if not desktop:
         subprocess.run(['chroot', str(root), 'test', '-x', '/usr/local/sbin/' + program], check=True)
     if not (root / 'etc/systemd/logind.conf.d/20-s9plus-headless.conf').is_file():
         raise ValueError('missing headless power-button policy')
+    gpu_policy = root / 'etc/modprobe.d/s9plus-headless-gpu.conf'
+    if not gpu_policy.is_file():
+        raise ValueError('missing headless GPU module policy')
+    policy = gpu_policy.read_text()
+    for module in ('panfrost', 's9p_g3d_pd', 's9p_g3d'):
+        if not any(line.startswith(f'install {module} ') and 's9plus.gpu=1' in line
+                   for line in policy.splitlines()):
+            raise ValueError('headless GPU module policy is incomplete: ' + module)
     for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensorhub', 's9plus-sensors'):
         path = root / f'etc/systemd/system/{name}.service'
         if not path.is_symlink() or path.readlink() != Path('/dev/null'):
