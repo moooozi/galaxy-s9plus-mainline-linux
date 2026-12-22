@@ -66,9 +66,13 @@ if not desktop:
         raise ValueError('missing headless GPU module policy')
     policy = gpu_policy.read_text()
     for module in ('panfrost', 's9p_g3d_pd', 's9p_g3d'):
-        if not any(line.startswith(f'install {module} ') and 's9plus.gpu=1' in line
-                   for line in policy.splitlines()):
+        if f'blacklist {module}\n' not in policy:
             raise ValueError('headless GPU module policy is incomplete: ' + module)
+    override = root / 'usr/lib/systemd/system/s9plus-gpu-override.service'
+    if not override.is_file() or 'ConditionKernelCommandLine=s9plus.gpu=1' not in override.read_text():
+        raise ValueError('missing headless GPU command-line override service')
+    if not (root / 'etc/systemd/system/sysinit.target.wants/s9plus-gpu-override.service').is_symlink():
+        raise ValueError('headless GPU command-line override service must be enabled')
     for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensorhub', 's9plus-sensors'):
         path = root / f'etc/systemd/system/{name}.service'
         if not path.is_symlink() or path.readlink() != Path('/dev/null'):

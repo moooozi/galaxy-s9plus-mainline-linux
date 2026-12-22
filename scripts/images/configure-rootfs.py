@@ -110,7 +110,7 @@ def main():
             services += ['gdm.service']
     else:
         services += ['s9plus-first-boot.service', 's9plus-headless.service',
-                     's9plus-shutdown-display.service']
+                     's9plus-shutdown-display.service', 's9plus-gpu-override.service']
     subprocess.run(['chroot', str(root), 'systemctl', 'set-default', 'graphical.target' if desktop else 'multi-user.target'], check=True)
     services += [ssh_service]
     subprocess.run(['chroot', str(root), 'systemctl', 'enable', *services], check=True)

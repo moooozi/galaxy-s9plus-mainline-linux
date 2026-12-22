@@ -1,0 +1,15 @@
+[Unit]
+Description=Enable Galaxy S9+ GPU modules when requested on the kernel command line
+ConditionKernelCommandLine=s9plus.gpu=1
+DefaultDependencies=no
+After=systemd-modules-load.service local-fs.target
+Before=systemd-udev-trigger.service sysinit.target
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/modprobe s9p_g3d
+ExecStart=/sbin/modprobe s9p_g3d_pd
+ExecStart=/sbin/modprobe panfrost
+
+[Install]
+WantedBy=sysinit.target
